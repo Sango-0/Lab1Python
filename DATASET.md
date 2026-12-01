@@ -5,7 +5,7 @@
 - **Название**: GeoNames, `allCountries`
 - **Источник**: https://download.geonames.org/export/dump/ (файл `allCountries.zip`)
 - **Лицензия**: CC BY 4.0
-- **Дата скачивания**: 15.10.2026
+- **Дата скачивания**: 29.10.2026
 - **Файл**: `data/raw/allCountries.txt`, 1.66 ГБ (из вывода `make_sample.py`)
 - **Формат**: TSV (табуляция), без заголовка, UTF-8
 - **Объём**: 13 483 436 строк, 19 столбцов

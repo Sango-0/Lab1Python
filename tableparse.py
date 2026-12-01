@@ -19,21 +19,10 @@ colnames = [
 
 print("Читаю сырой файл...")
 
-df = pd.read_csv(
-    RAW_FILE,
-    sep="\t",
-    header=None,
-    names=colnames,
-    low_memory=False,
-    dtype={
-        "geonameid": "Int64",
-        "population": "Int64",
-        "elevation": "Int64",
-        "dem": "Int64",
-    },
-    na_values=["", " "],
-    encoding="utf-8"
-)
+import pandas as pd
+from src import config
+
+df = pd.read_csv(config.RAW_FILE, **config.READ_KWARGS)
 
 print(f"Прочитано строк: {len(df):,}")
 print("Сохраняю структурированный файл...")

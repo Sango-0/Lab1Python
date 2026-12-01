@@ -20,9 +20,6 @@ COLUMNS = [
     "dem", "timezone", "modification_date",
 ]
 
-# Первичная схема для разведки (шаг 7): коды остаются строками,
-# чтобы не потерять ведущие нули ("02") и страну "NA" (Намибия).
-# Оптимизированную схему (category и т.д.) сделаешь на шаге 10.
 RAW_DTYPES = {
     "geonameid": "Int64",
     "name": "string", "asciiname": "string", "alternatenames": "string",
@@ -40,8 +37,42 @@ READ_KWARGS = dict(
     header=None,
     names=COLUMNS,
     dtype=RAW_DTYPES,
-    keep_default_na=False,   # "NA" не должен стать пропуском
-    na_values=[""],          # пропуск = только пустая строка
-    quoting=3,               # csv.QUOTE_NONE: кавычки в названиях - обычные символы
+    keep_default_na=False,   
+    na_values=[""],         
+    quoting=3,               
     encoding="utf-8",
 )
+OPT_DTYPES = {
+    "geonameid": "int32",
+    "name": "string", "asciiname": "string", "alternatenames": "string",
+    "latitude": "float64", "longitude": "float64",
+    "feature_class": "category",   
+    "feature_code": "category",    
+    "country_code": "category",    
+    "admin1_code": "category",
+    "admin2_code": "category",
+    "admin3_code": "category",    
+    "timezone": "category",        
+    "cc2": "string",
+    "admin4_code": "string",      
+    "population": "Int32",        
+    "elevation": "Int16",         
+    "dem": "Int16",                
+}
+DATE_COLS = ["modification_date"]  
+ 
+READ_KWARGS_TYPED = {**READ_KWARGS, "dtype": OPT_DTYPES, "parse_dates": DATE_COLS}
+LOG_DIR = ROOT / "logs"
+LOG_FILE = LOG_DIR / "cleaning.log"
+
+AS_OF = "2026-12-01"          # фиксированная дата для проверки дат из будущего
+
+# Результат каждого этапа пишется в отдельный файл (требование методички)
+STAGE_FILES = {
+    "full":   {"typed": INTERIM_DIR / "full_typed.parquet",
+               "clean": PROCESSED_DIR / "clean.parquet"},
+    "sample": {"typed": INTERIM_DIR / "sample_typed.parquet",
+               "clean": PROCESSED_DIR / "clean_sample.parquet"},
+}
+NOTEBOOK_SAMPLE_OUT = PROCESSED_DIR / "clean_sample_nb.parquet" 
+AS_OF = "2026-12-01"
