@@ -1,0 +1,14 @@
+2026-12-02 15:35:14,682 INFO pipeline: typed: allCountries_sample.txt -> sample_typed.parquet (200000 строк)
+2026-12-02 15:35:14,759 INFO cleaning: normalize_column_names: строк 200000 -> 200000, удалено 0, изменено значений 0 {}
+2026-12-02 15:35:14,762 INFO cleaning: cast_types: строк 200000 -> 200000, удалено 0, изменено значений 0 {'unparsed_dates': 0}
+2026-12-02 15:35:14,791 INFO cleaning: replace_hidden_missing: строк 200000 -> 200000, удалено 0, изменено значений 194473 {'per_column': {'population': 190369, 'dem': 4104}}
+2026-12-02 15:35:15,044 INFO cleaning: drop_duplicates: строк 200000 -> 200000, удалено 0, изменено значений 0 {'full_duplicates': 0, 'key_duplicates': 0}
+2026-12-02 15:35:15,283 INFO cleaning: normalize_categories: строк 200000 -> 200000, удалено 0, изменено значений 0 {}
+2026-12-02 15:35:15,298 INFO cleaning: group_rare_categories: строк 200000 -> 200000, удалено 0, изменено значений 1538 {'categories_merged': {'feature_code': 282}}
+2026-12-02 15:35:16,074 INFO cleaning: clean_text: строк 200000 -> 200000, удалено 0, изменено значений 907 {}
+2026-12-02 15:35:16,085 INFO cleaning: check_constraints: строк 200000 -> 200000, удалено 0, изменено значений 0 {'bad_coordinates': 0, 'future_dates': 0}
+2026-12-02 15:35:16,140 INFO cleaning: flag_outliers: строк 200000 -> 200000, удалено 0, изменено значений 6041 {'flagged_per_column': {'population': 6, 'elevation': 1164, 'dem': 4871}}
+2026-12-02 15:35:16,183 INFO cleaning: finalize: строк 200000 -> 200000, удалено 0, изменено значений 0 {}
+2026-12-02 15:35:16,443 INFO pipeline: clean: строк 200000 -> 200000, потеряно 0.000%, столбцов 19 -> 22
+строк: 200,000 | совпадающих построчных хешей: 200,000
+Согласованность: OK

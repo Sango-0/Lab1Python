@@ -75,4 +75,18 @@ STAGE_FILES = {
                "clean": PROCESSED_DIR / "clean_sample.parquet"},
 }
 NOTEBOOK_SAMPLE_OUT = PROCESSED_DIR / "clean_sample_nb.parquet" 
+# --- Базы данных (шаги 14-15) ---
+SQL_DIR = ROOT / "sql"
+SCHEMA_SQLITE = SQL_DIR / "schema_sqlite.sql"
+DB_SQLITE = PROCESSED_DIR / "geonames.sqlite"
+BATCH_SIZE = 50_000
+
+FEATURE_CLASSES = {
+    "A": "Страна, штат, регион", "H": "Водный объект", "L": "Парки, зоны",
+    "P": "Населённый пункт", "R": "Дороги, железные дороги",
+    "S": "Точечные объекты", "T": "Горы, холмы",
+    "U": "Подводные объекты", "V": "Лес, растительность",
+}
+# --- Соединение со справочником стран ---
+COUNTRY_INFO_FILE = RAW_DIR / "countryInfo.txt"
 AS_OF = "2026-12-01"

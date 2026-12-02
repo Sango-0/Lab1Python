@@ -1,0 +1,9 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "F:\,kznm\LAB1PYTHON\src\db_load.py", line 13, in <module>
+    from src import config, joining
+  File "F:\,kznm\LAB1PYTHON\src\joining.py", line 23, in <module>
+    def read_country_info(path: Path = config.COUNTRY_INFO_FILE) -> pd.DataFrame:
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: module 'src.config' has no attribute 'COUNTRY_INFO_FILE'
