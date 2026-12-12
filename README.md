@@ -23,6 +23,18 @@ py -3.12 -m venv .venv
 pip install -r requirements.txt
 ```
 
+
+Альтернативный способ через [poetry](https://python-poetry.org/) (зависимости описаны в `pyproject.toml`, точные версии в `poetry.lock`, пакеты берутся из зеркала PyPI, указанного в `pyproject.toml`):
+
+```
+pip install poetry
+poetry config virtualenvs.in-project true
+poetry install
+.venv\Scripts\Activate.ps1
+```
+
+Команды запускаются из активированного окружения (`poetry run` не работает, если в пути к проекту есть запятая или другие служебные символы).
+
 ## Данные
 
 Скачайте с https://download.geonames.org/export/dump/ файлы `allCountries.zip` (распаковать) и `countryInfo.txt` и положите их в `data/raw/`:
