@@ -67,7 +67,7 @@ def build_typed(src: Path, dst: Path) -> None:
     check_input(src)
     try:
         df = pd.read_csv(src, **config.READ_KWARGS_TYPED, on_bad_lines="skip")
-    except (ValueError, pd.errors.ParserError) as e:     # UnicodeDecodeError входит в ValueError
+    except (ValueError, TypeError, pd.errors.ParserError) as e:     # UnicodeDecodeError входит в ValueError
         raise DataError(f"Не удалось прочитать {src.name}: {e}") from e
     with open(src, "rb") as f:
         n_lines = sum(1 for _ in f)

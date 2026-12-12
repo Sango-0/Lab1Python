@@ -55,7 +55,7 @@ OPT_DTYPES = {
     "timezone": "category",        
     "cc2": "string",
     "admin4_code": "string",      
-    "population": "Int32",        
+    "population": "Int64",        
     "elevation": "Int16",         
     "dem": "Int16",                
 }
@@ -80,7 +80,8 @@ SQL_DIR = ROOT / "sql"
 SCHEMA_SQLITE = SQL_DIR / "schema_sqlite.sql"
 DB_SQLITE = PROCESSED_DIR / "geonames.sqlite"
 BATCH_SIZE = 50_000
-
+DB_SQLITE_FULL = PROCESSED_DIR / "geonames_full.sqlite"
+CHUNK_ROWS = 500_000
 FEATURE_CLASSES = {
     "A": "Страна, штат, регион", "H": "Водный объект", "L": "Парки, зоны",
     "P": "Населённый пункт", "R": "Дороги, железные дороги",
