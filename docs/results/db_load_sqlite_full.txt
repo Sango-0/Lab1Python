@@ -1,0 +1,2 @@
+2026-12-10 16:00:37,486 INFO db_load: Загружено за 126.25 с: {'country': 253, 'feature_class': 9, 'timezone': 418, 'feature_code': 230, 'place': 13483436, 'alternate_name': 14147799}
+2026-12-10 16:00:37,487 INFO db_load: Размер базы: 1823.3 МБ

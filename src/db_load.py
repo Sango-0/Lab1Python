@@ -39,15 +39,31 @@ def country_names() -> dict[str, str]:
     return {c: str(n) for c, n in zip(ci["iso"], ci["country_name"]) if pd.notna(n)}
 
 
+def country_names() -> dict[str, str]:
+    """Код -> название страны из countryInfo.txt (если файла нет, названия остаются пустыми)."""
+    if not config.COUNTRY_INFO_FILE.is_file():
+        log.warning("Нет %s: country.name останется пустым", config.COUNTRY_INFO_FILE.name)
+        return {}
+    ci = joining.read_country_info()
+    return {c: str(n) for c, n in zip(ci["iso"], ci["country_name"]) if pd.notna(n)}
+
+
 def reference_tables(df: pd.DataFrame) -> dict[str, list[tuple]]:
     names = country_names()
-    fc = df.dropna(subset=["feature_code", "feature_class"])
+    fc = (df.dropna(subset=["feature_code", "feature_class"])
+            .query("feature_code != 'OTHER'")
+            .drop_duplicates("feature_code")[["feature_code", "feature_class"]])
     codes = rows(fc["feature_code"], fc["feature_class"])
     known = {c for c, _ in codes}
     for c in df["feature_code"].dropna().astype(str).unique():
         if c not in known:                      # OTHER и коды, у которых нигде нет класса
             codes.append((c, None))
-    return {"country": [(c, names.get(c)) for c in sorted(df["country_code"].dropna().astype(str).unique())],}
+    return {
+        "country": [(c, names.get(c)) for c in sorted(df["country_code"].dropna().astype(str).unique())],
+        "feature_class": sorted(config.FEATURE_CLASSES.items()),
+        "timezone": [(t,) for t in sorted(df["timezone"].dropna().astype(str).unique())],
+        "feature_code": codes,
+    }
 
 
 def alternate_names(df: pd.DataFrame) -> list[tuple]:
@@ -93,7 +109,10 @@ def reset(conn: sqlite3.Connection) -> None:
     conn.commit()
     conn.execute("VACUUM")
 
-
+def chunks(df: pd.DataFrame, size: int = config.CHUNK_ROWS):
+    """Режем таблицу на порции, чтобы списки кортежей Python не занимали гигабайты."""
+    for i in range(0, len(df), size):
+        yield df.iloc[i:i + size]
 def load(df: pd.DataFrame, conn: sqlite3.Connection) -> dict:
     reset(conn)
     t0 = time.perf_counter()                 # замеряем только саму загрузку
@@ -103,9 +122,14 @@ def load(df: pd.DataFrame, conn: sqlite3.Connection) -> dict:
         insert(conn, "INSERT INTO feature_class VALUES (?, ?)", refs["feature_class"])
         insert(conn, "INSERT INTO timezone VALUES (?)", refs["timezone"])
         insert(conn, "INSERT INTO feature_code VALUES (?, ?)", refs["feature_code"])
-        insert(conn, f"INSERT INTO place ({', '.join(PLACE_COLS)}) "
-                     f"VALUES ({', '.join('?' * len(PLACE_COLS))})", place_rows(df))
-        insert(conn, "INSERT INTO alternate_name VALUES (?, ?)", alternate_names(df))
+        place_sql = (f"INSERT INTO place ({', '.join(PLACE_COLS)}) "
+                     f"VALUES ({', '.join('?' * len(PLACE_COLS))})")
+        done = 0
+        for part in chunks(df):             # сначала place порции, потом её альтернативные названия (внешний ключ)
+            insert(conn, place_sql, place_rows(part))
+            insert(conn, "INSERT INTO alternate_name VALUES (?, ?)", alternate_names(part))
+            done += len(part)
+            log.info("загружено %d из %d строк", done, len(df))
     elapsed = time.perf_counter() - t0
     counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES_LOAD_ORDER}
     return {"seconds": elapsed, "counts": counts}
@@ -123,11 +147,12 @@ def main(argv=None) -> int:
         log.error("Нет %s: сначала python -m src.pipeline", src)
         return 1
     df = pd.read_parquet(src)
-    conn = connect()
+    db_path = config.DB_SQLITE_FULL if a.full else config.DB_SQLITE
+    conn = connect(db_path)
     res = load(df, conn)
     log.info("Загружено за %.2f с: %s", res["seconds"], res["counts"])
     assert res["counts"]["place"] == len(df), "число строк в place не совпало с файлом"
-    log.info("Размер базы: %.1f МБ", config.DB_SQLITE.stat().st_size / 1e6)
+    log.info("Размер базы: %.1f МБ", db_path.stat().st_size / 1e6)
     conn.close()
     return 0
 

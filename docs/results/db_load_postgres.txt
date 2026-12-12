@@ -1,0 +1,2 @@
+2026-12-09 15:37:20,549 INFO db_postgres: insert: загружено за 14.82 с, база 59.1 МБ, строк: {'country': 243, 'feature_class': 9, 'timezone': 404, 'feature_code': 229, 'place': 200000, 'alternate_name': 208486}
+2026-12-09 15:37:26,940 INFO db_postgres: copy: загружено за 4.99 с, база 59.7 МБ, строк: {'country': 243, 'feature_class': 9, 'timezone': 404, 'feature_code': 229, 'place': 200000, 'alternate_name': 208486}

@@ -1,0 +1,17 @@
+Результаты запросов:
+  1. Подсчёт записей: строк в ответе 1 | первое: (200000,)
+  2. Агрегирование по стране: строк в ответе 244 | первое: ('US', 33067, Decimal('509.7656787792025829'))
+  3. Выборка по диапазону дат: строк в ответе 11,204 | первое: (5674, 'Panayiotis', datetime.date(2023, 11, 19))
+{
+  "db_mb": 59.685407,
+  "no_index": {
+    "1. Подсчёт записей": 0.06238099999973201,
+    "2. Агрегирование по стране": 0.15554450000126963,
+    "3. Выборка по диапазону дат": 0.02215529999921273
+  },
+  "plan_no_index": "Seq Scan on place  (cost=0.00..6280.00 rows=10809 width=22) | Filter: ((modification_date >= '2023-01-01'::date) AND (modification_date <= '2023-12-31'::date))",
+  "index_build_s": 0.17250960000092164,
+  "with_index_date": 0.008245900000474649,
+  "plan_with_index": "Bitmap Heap Scan on place  (cost=160.67..3610.98 rows=11354 width=22) | Recheck Cond: ((modification_date >= '2023-01-01'::date) AND (modification_date <= '2023-12-31'::date)) | ->  Bitmap Index Scan on idx_place_modification_date  (cost=0.00..157.84 rows=11354 width=0)",
+  "db_mb_with_index": 61.209119
+}
