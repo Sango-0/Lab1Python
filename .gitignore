@@ -8,3 +8,4 @@ data/interim/
 data/processed/
 logs/
 plots/
+models/
