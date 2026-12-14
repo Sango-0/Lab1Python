@@ -4,7 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from src.config import ROOT
 from itertools import combinations
-
+import seaborn as sns
 from scipy.stats import kruskal
 from statsmodels.stats.multitest import multipletests
 PLOTS_DIR = ROOT / "plots"
@@ -150,3 +150,57 @@ def test_hypothesis_3(df, cutoff="2006-01-01"):
         "ci_pp": (float((diff - 1.96 * se) * 100), float((diff + 1.96 * se) * 100)),
         "z": float(stat), "p": float(p),
     }
+NUM_COLS = ["latitude", "longitude", "population", "elevation", TARGET]
+
+
+def corr_matrices(df):
+    """Матрицы Пирсона и Спирмена и их разность (Пирсон − Спирмен)."""
+    num = df[NUM_COLS].astype("float64")
+    pearson = num.corr(method="pearson")
+    spearman = num.corr(method="spearman")
+    return pearson, spearman, pearson - spearman
+def plot_corr_gap(gap, path):
+    """Рисунок 8: разность матриц корреляции Пирсона и Спирмена."""
+    mask = np.triu(np.ones(gap.shape, dtype=bool))
+    fig, ax = plt.subplots(figsize=(6.5, 5.5))
+    sns.heatmap(gap, mask=mask, annot=True, fmt=".2f", cmap="coolwarm",
+                center=0, vmin=-0.4, vmax=0.4, ax=ax,
+                cbar_kws={"label": "Пирсон − Спирмен"})
+    ax.set_title("Разность корреляций: Пирсон − Спирмен")
+    fig.tight_layout()
+    path.parent.mkdir(exist_ok=True)
+    fig.savefig(path, dpi=150)
+    return fig
+def simpson_check(df, flag, group=GROUP_COL, target=TARGET):
+    """Разность медиан цели (флаг истинен − ложен): во всём наборе и по группам."""
+    d = pd.DataFrame({
+        "y": df[target].astype("float64"),
+        "flag": flag,
+        "g": df[group],
+    }).dropna(subset=["y", "g"])
+
+    overall = d.groupby("flag")["y"].median()
+    inside = d.groupby(["g", "flag"], observed=True)["y"].agg(["median", "size"]).unstack()
+    med = inside["median"].reindex(columns=[False, True])
+    n = inside["size"].reindex(columns=[False, True]).fillna(0).astype(int)
+
+    table = pd.DataFrame({
+        "n_true": n[True], "n_false": n[False],
+        "median_true": med[True], "median_false": med[False],
+    })
+    table["diff"] = table["median_true"] - table["median_false"]
+    return float(overall[True] - overall[False]), table
+def plot_simpson(overall, table, path, min_n=100):
+    """Рисунок 9: общая и групповые разности медиан на одном графике."""
+    t = table[(table["n_true"] >= min_n) & (table["n_false"] >= min_n)].sort_values("diff")
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    ax.barh(t.index.astype(str), t["diff"], color="#4c78a8")
+    ax.axvline(overall, color="#e45756", ls="--", label=f"весь набор: {overall:+.0f} м")
+    ax.axvline(0, color="black", lw=0.8)
+    ax.set(title="Разность медиан dem: население известно − неизвестно",
+           xlabel="разность медиан, м", ylabel="класс объекта")
+    ax.legend()
+    fig.tight_layout()
+    path.parent.mkdir(exist_ok=True)
+    fig.savefig(path, dpi=150)
+    return fig
