@@ -3,9 +3,14 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from src.config import ROOT
+from itertools import combinations
 
+from scipy.stats import kruskal
+from statsmodels.stats.multitest import multipletests
 PLOTS_DIR = ROOT / "plots"
-from src.eda import TARGET, load_clean
+from scipy.stats import mannwhitneyu
+from statsmodels.stats.proportion import proportions_ztest
+from src.eda import TARGET, GROUP_COL, DATE_COL, load_clean
 
 
 def load_target():
@@ -35,24 +40,24 @@ def bootstrap_median(values, n_boot=2000, seed=42):
     return np.percentile(medians, [2.5, 97.5])
 
 
-def bootstrap_median_counts(values, n_boot=2000, seed=42):
-    """То же самое через счётчики: подходит, когда значений мало, а строк много.
-
-    Число копий каждого значения в выборке с возвращением распределено
-    мультиномиально, поэтому генерируем счётчики, а не сами строки.
-    """
+def bootstrap_medians(values, n_boot=2000, seed=42):
+    """Медианы n_boot бутстрап-выборок (метод счётчиков)."""
     rng = np.random.default_rng(seed)
     uniq, counts = np.unique(values, return_counts=True)
     n = int(counts.sum())
     p = counts / n
-    lo_pos, hi_pos = (n - 1) // 2, n // 2      # позиции двух средних элементов
+    lo_pos, hi_pos = (n - 1) // 2, n // 2
     medians = np.empty(n_boot)
     for i in range(n_boot):
         cum = np.cumsum(rng.multinomial(n, p))
         a = uniq[np.searchsorted(cum, lo_pos, side="right")]
         b = uniq[np.searchsorted(cum, hi_pos, side="right")]
         medians[i] = (a + b) / 2
-    return np.percentile(medians, [2.5, 97.5])
+    return medians
+
+
+def bootstrap_median_counts(values, n_boot=2000, seed=42):
+    return np.percentile(bootstrap_medians(values, n_boot, seed), [2.5, 97.5])
 def plot_hist_two_scales(values, stats, path):
     """Рисунок 7: гистограмма dem в исходном и логарифмическом масштабе."""
     nonneg = values[values >= 0]
@@ -77,3 +82,71 @@ def plot_hist_two_scales(values, stats, path):
     path.parent.mkdir(exist_ok=True)
     fig.savefig(path, dpi=150)
     return fig
+def median_diff_ci(a, b, n_boot=2000, seed=42):
+    """Разность медиан a - b и 95-процентный бутстрап-интервал."""
+    diff = bootstrap_medians(a, n_boot, seed) - bootstrap_medians(b, n_boot, seed + 1)
+    return float(np.median(a) - np.median(b)), np.percentile(diff, [2.5, 97.5])
+def split_t_vs_rest(df, focus="T"):
+    """Значения dem для класса focus и для остальных классов (без пропусков)."""
+    d = df[[TARGET, GROUP_COL]].dropna()      # убирает и пропуск dem, и записи без класса
+    y = d[TARGET].astype("float64")
+    is_focus = d[GROUP_COL] == focus
+    return y[is_focus].to_numpy(), y[~is_focus].to_numpy()
+
+
+def test_hypothesis_1(df, focus="T"):
+    a, b = split_t_vs_rest(df, focus)
+    res = mannwhitneyu(a, b, alternative="two-sided", method="asymptotic")
+    diff, ci = median_diff_ci(a, b)
+    return {
+        "n_focus": len(a), "n_rest": len(b),
+        "median_focus": float(np.median(a)), "median_rest": float(np.median(b)),
+        "diff": diff, "ci": ci,
+        "p": float(res.pvalue),
+        "cles": float(res.statistic / (len(a) * len(b))),
+    }
+def test_hypothesis_2(df, min_diff=50.0):
+    """Краскела-Уоллиса по классам и попарные Манна-Уитни с поправкой Холма."""
+    d = df[[TARGET, GROUP_COL]].dropna()
+    y = d[TARGET].astype("float64")
+    groups = {str(k): v.to_numpy()
+              for k, v in y.groupby(d[GROUP_COL], observed=True)}
+
+    kw = kruskal(*groups.values())
+
+    pairs = list(combinations(groups, 2))
+    raw = [mannwhitneyu(groups[a], groups[b], method="asymptotic").pvalue
+           for a, b in pairs]
+    reject, adjusted, _, _ = multipletests(raw, method="holm")
+
+    medians = {k: float(np.median(v)) for k, v in groups.items()}
+    table = pd.DataFrame({
+        "a": [a for a, _ in pairs],
+        "b": [b for _, b in pairs],
+        "diff": [medians[a] - medians[b] for a, b in pairs],
+        "p_holm": adjusted,
+        "significant": reject,
+    })
+    table["important"] = table["diff"].abs() >= min_diff
+    sizes = {k: len(v) for k, v in groups.items()}
+    return kw, table, sizes, medians
+def test_hypothesis_3(df, cutoff="2006-01-01"):
+    """z-тест долей: доля записей с пропущенным dem до и после cutoff."""
+    before = df[DATE_COL] < cutoff
+    missing = df[TARGET].isna()
+
+    counts = np.array([missing[before].sum(), missing[~before].sum()])
+    nobs = np.array([before.sum(), (~before).sum()])
+    stat, p = proportions_ztest(counts, nobs)
+
+    shares = counts / nobs
+    diff = shares[0] - shares[1]
+    se = np.sqrt((shares * (1 - shares) / nobs).sum())
+    return {
+        "n_before": int(nobs[0]), "n_after": int(nobs[1]),
+        "missing_before": int(counts[0]), "missing_after": int(counts[1]),
+        "share_before": float(shares[0]), "share_after": float(shares[1]),
+        "diff_pp": float(diff * 100),
+        "ci_pp": (float((diff - 1.96 * se) * 100), float((diff + 1.96 * se) * 100)),
+        "z": float(stat), "p": float(p),
+    }
