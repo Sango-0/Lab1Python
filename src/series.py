@@ -3,6 +3,7 @@ from src.eda import load_clean, monthly_series, DATE_COL, TARGET
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
+from src.eda import load_clean, monthly_series, DATE_COL, TARGET, GROUP_COL
 from statsmodels.tsa.seasonal import seasonal_decompose
 from src.config import ROOT
 from statsmodels.graphics.tsaplots import plot_acf
@@ -120,6 +121,74 @@ def plot_acf_detrended(s, path, max_lag=24):
     plot_acf(detrended(s), lags=max_lag, ax=ax)
     ax.set(title="Автокорреляция разностей логарифмов ряда",
            xlabel="лаг, месяцев", ylabel="автокорреляция")
+    fig.tight_layout()
+    path.parent.mkdir(exist_ok=True)
+    fig.savefig(path, dpi=150)
+    return fig
+def group_monthly(df, groups, months):
+    """Число записей по месяцам для выбранных классов; пустые месяцы = 0."""
+    d = df[[DATE_COL, GROUP_COL]].dropna(subset=[GROUP_COL])
+    d = d[d[GROUP_COL].isin(groups)]
+    counts = (d.groupby([pd.Grouper(key=DATE_COL, freq="MS"), GROUP_COL],
+                        observed=True).size().unstack(fill_value=0))
+    return counts.reindex(months, fill_value=0)[list(groups)]
+def index_series(gm, window=12, base=4):
+    """Индекс: скользящая медиана / среднее первых base значений × 100."""
+    sm = gm.rolling(window, center=True).median().dropna()
+    return sm / sm.iloc[:base].mean() * 100
+
+
+def plot_index(idx, path):
+    """Рисунок 13: индексы четырёх классов (ось Y логарифмическая)."""
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    for col in idx.columns:
+        ax.plot(idx.index, idx[col], label=f"класс {col}")
+    ax.axhline(100, color="black", lw=0.8, ls="--")
+    ax.set_yscale("log")
+    ax.set(title="Индекс числа записей по классам (скользящая медиана 12, начало = 100)",
+           xlabel="месяц", ylabel="индекс (лог. шкала)")
+    ax.legend()
+    fig.tight_layout()
+    path.parent.mkdir(exist_ok=True)
+    fig.savefig(path, dpi=150)
+    return fig
+def naive_forecasts(s, h, season, k):
+    train, tail = s.iloc[:-h], s.iloc[-h:]
+    preds = {
+        "Последнее значение": np.repeat(train.iloc[-1], h),
+        "Сезонный наивный прогноз": train.iloc[-season:].to_numpy()[:h],
+        "Среднее за k периодов": np.repeat(train.iloc[-k:].mean(), h),
+    }
+    return train, tail, preds
+
+
+def mae(fact, pred):
+    return float(np.mean(np.abs(np.asarray(fact) - pred)))
+
+
+def mape(fact, pred):
+    fact = np.asarray(fact, dtype="float64")
+    if (fact == 0).any():
+        raise ValueError("в хвосте есть нули, MAPE не считаем")
+    return float(np.mean(np.abs((fact - pred) / fact)) * 100)
+
+
+def forecast_table(tail, preds):
+    return pd.DataFrame(
+        [{"rule": name, "MAE": mae(tail, p), "MAPE, %": mape(tail, p)}
+         for name, p in preds.items()]).set_index("rule")
+
+
+def plot_forecast(train, tail, preds, path, show=36):
+    """Рисунок 14: ряд, отложенный хвост и три прогноза."""
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    ax.plot(train.index[-show:], train.iloc[-show:], color="#9ecae1", label="обучающая часть")
+    ax.plot(tail.index, tail, color="black", marker="o", label="хвост (факт)")
+    for (name, p), c in zip(preds.items(), ["#e45756", "#54a24b", "#f58518"]):
+        ax.plot(tail.index, p, color=c, ls="--", marker="x", label=name)
+    ax.set(title="Наивные прогнозы на отложенном хвосте", xlabel="месяц",
+           ylabel="записей в месяц")
+    ax.legend()
     fig.tight_layout()
     path.parent.mkdir(exist_ok=True)
     fig.savefig(path, dpi=150)
