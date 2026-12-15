@@ -193,3 +193,31 @@ def plot_forecast(train, tail, preds, path, show=36):
     path.parent.mkdir(exist_ok=True)
     fig.savefig(path, dpi=150)
     return fig
+FLAG_WORDS = ["cerro", "hill", "island", "creek", "lake", "quebrada",
+              "school", "church", "cemetery"]
+
+
+def date_features(df):
+    d = df[DATE_COL]
+    out = pd.DataFrame(index=df.index)
+    out["year"] = d.dt.year.astype("int16")
+    out["month"] = d.dt.month.astype("int8")
+    out["dayofweek"] = d.dt.dayofweek.astype("int8")
+    out["is_weekend"] = d.dt.dayofweek >= 5
+    out["days_since_start"] = (d - d.min()).dt.days.astype("int32")
+    return out
+
+
+def text_features(df):
+    s = df[TEXT_COL].fillna("")
+    low = s.str.lower()
+    out = pd.DataFrame(index=df.index)
+    out["name_len"] = s.str.len().astype("int16")
+    out["name_words"] = s.str.count(r"\S+").astype("int8")
+    out["has_number"] = s.str.contains(NUMBER)
+    out["has_paren"] = s.str.contains(PAREN)
+    out["has_abbr"] = s.str.contains(ABBR)
+    out["has_diacritics"] = df["name"] != s
+    for w in FLAG_WORDS:
+        out[f"w_{w}"] = low.str.contains(rf"\b{w}\b", regex=True)
+    return out
